@@ -143,5 +143,73 @@ class PrePushTests(unittest.TestCase):
         self.assertNotIn("Public tree check passed.", result.stdout)
 
 
+    def test_audited_android_sources_and_jdk_generators_are_public_history(self):
+        # The old guard rejected these original sources on the Android branch,
+        # even though some of them are absent from main (or now deleted).
+        original_paths = (
+            "packaging/android/app/src/main/java/dev/horizon/android/Accounts.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/GlassDragState.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/GlassNavigationDock.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/HorizonActivity.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/LaunchSurfaceState.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/PreparedResources.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/RefreshRatePolicy.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/ResourceVolumes.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/WeaveGlassPainter.java",
+            "packaging/android/tests/DisplayStartupTest.java",
+            "packaging/android/tests/GlassDragStateTest.java",
+            "packaging/android/tests/PreparedResourcesTest.java",
+            "packaging/android/tests/ResourceVolumesTest.java",
+            "tools/regex_reference/JavaBlockRanges.java",
+            "tools/regex_reference/JavaCaseMappings.java",
+            "tools/regex_reference/JavaPropertyRanges.java",
+        )
+        self.git("checkout", "-b", "android-fixture")
+        for path in original_paths:
+            destination = self.repo / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text("// Original source fixture, not game data\n")
+        self.git("add", "-f", *original_paths)
+        self.git("commit", "-m", "Original launcher and JDK sources")
+        tip = self.git("rev-parse", "HEAD")
+        self.assert_passed(self.push(self.update("refs/heads/android-fixture", tip)))
+        tree = subprocess.run([sys.executable, "tools/check_public_tree.py"],
+                              cwd=self.repo, env=self.env, text=True, capture_output=True)
+        self.assert_passed(tree)
+        self.git("checkout", "main")
+        audit = subprocess.run([sys.executable, "tools/check_public_tree.py", "--history"],
+                               cwd=self.repo, env=self.env, text=True, capture_output=True)
+        self.assert_passed(audit)
+
+    def test_original_java_allowlist_is_exact_and_still_rejects_artifacts(self):
+        rejected = (
+            "packaging/android/app/src/main/java/dev/horizon/android/Unknown.java",
+            "packaging/android/app/src/main/java/dev/horizon/android/Accounts.class",
+            "packaging/android/tests/Unreviewed.java",
+            "tools/regex_reference/Unknown.java",
+            "tools/regex_reference/JavaBlockRanges.jar",
+            "decompiled/Accounts.java",
+            "minecraft/JavaPropertyRanges.java",
+            "assets/texture.png",
+            "private.jfr",
+            "private.ipa",
+            "private.p12",
+            "packaging/android/.env",
+            "packaging/android/Local.xcarchive/metadata.txt",
+        )
+        for path in rejected:
+            destination = self.repo / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text("Synthetic private fixture, not game data\n")
+        self.git("add", "-f", *rejected)
+        self.git("commit", "-m", "Private fixtures")
+        tip = self.git("rev-parse", "HEAD")
+        result = self.push(self.update("refs/heads/main", tip))
+        self.assertNotEqual(result.returncode, 0)
+        for path in rejected:
+            with self.subTest(path=path):
+                self.assertIn(path, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

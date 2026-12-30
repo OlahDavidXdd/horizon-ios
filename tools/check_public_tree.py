@@ -9,7 +9,30 @@ import sys
 PRIVATE_ROOTS = {".local", "decompiled", "minecraft", "assets", "run", "logs"}
 PRIVATE_EXTENSIONS = {".jar", ".class", ".jfr", ".hprof", ".java", ".ipa", ".p12", ".mobileprovision", ".xcuserstate"}
 ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
-ORIGINAL_JDK_TOOLS = {"tools/JfrSummary.java", "tests/java/JfrFixture.java"}
+ORIGINAL_JDK_TOOLS = {
+    "tools/JfrSummary.java",
+    "tests/java/JfrFixture.java",
+    "tools/regex_reference/JavaBlockRanges.java",
+    "tools/regex_reference/JavaCaseMappings.java",
+    "tools/regex_reference/JavaPropertyRanges.java",
+}
+# Exact original Android launcher/test paths from the android-port branch's history.
+# WeaveGlassPainter is no longer tracked at its tip, but is present in history.
+ORIGINAL_ANDROID_SOURCES = {
+    "packaging/android/app/src/main/java/dev/horizon/android/Accounts.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/GlassDragState.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/GlassNavigationDock.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/HorizonActivity.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/LaunchSurfaceState.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/PreparedResources.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/RefreshRatePolicy.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/ResourceVolumes.java",
+    "packaging/android/app/src/main/java/dev/horizon/android/WeaveGlassPainter.java",
+    "packaging/android/tests/DisplayStartupTest.java",
+    "packaging/android/tests/GlassDragStateTest.java",
+    "packaging/android/tests/PreparedResourcesTest.java",
+    "packaging/android/tests/ResourceVolumesTest.java",
+}
 
 
 def prohibited(path):
@@ -18,8 +41,8 @@ def prohibited(path):
         return True
     if parsed.name not in ENV_TEMPLATES and (parsed.name == ".env" or parsed.name.startswith(".env.")):
         return True
-    # Original JDK-only tools are an exact allowlist; recovered game Java stays private.
-    if path in ORIGINAL_JDK_TOOLS:
+    # These exact paths are original source, not recovered game Java.
+    if path in ORIGINAL_JDK_TOOLS or path in ORIGINAL_ANDROID_SOURCES:
         return False
     # Original Horizon mod sources may also be tracked.
     if parsed.suffix == ".java" and path.startswith(("mods/horizon/src/", "mods/horizon-lab/src/")):
